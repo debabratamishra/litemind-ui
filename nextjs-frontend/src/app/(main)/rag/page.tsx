@@ -10,6 +10,7 @@ import { Switch } from '@/components/ui/switch';
 import MarkdownRenderer from '@/components/markdown-renderer';
 import { SourcesButton, CitationsDialog } from '@/components/citations';
 import { RagAttachButton } from '@/components/rag-attach-button';
+import { RagFilesBar } from '@/components/rag-files-bar';
 import { useAppStore, selectActiveConversation, selectActiveId, selectSettings } from '@/lib/store';
 import { streamRagQuery, type RAGQueryRequest } from '@/lib/api';
 import { useRagUpload } from '@/hooks/use-rag-upload';
@@ -222,6 +223,7 @@ export default function RagPage() {
           if (e.dataTransfer.files?.length) void upload(e.dataTransfer.files);
         }}
       >
+        <RagFilesBar />
         <div className="flex items-end gap-2">
           <RagAttachButton
             onFiles={(files) => void upload(files)}
