@@ -75,8 +75,9 @@ export interface AppSettings {
   elevenlabsAgentId: string | null;
   /** ElevenLabs API key override for voice mode (falls back to KeyVault / env if null). */
   elevenlabsApiKey: string | null;
-  /** Which voice provider to use for realtime voice mode. */
-  voiceProvider: 'elevenlabs' | 'sarvam';
+  /** Which voice provider to use for realtime voice mode. null = not chosen yet,
+   *  in which case the backend resolves it from the stored credentials. */
+  voiceProvider: 'elevenlabs' | 'sarvam' | null;
 }
 
 /** A persisted per-user memory record (GET/POST /api/memory). */

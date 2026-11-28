@@ -23,38 +23,6 @@ def _extract_texts(input: Union[List[str], Dict, str]) -> List[str]:
     return [str(text) for text in texts]
 
 
-class LocalHFEmbeddingFunction:
-    """Local HuggingFace embedding function with batching"""
-
-    def __init__(self, model_name: str, device: str | None = None, batch_size: int = 64):
-        from sentence_transformers import SentenceTransformer
-
-        if device is None:
-            try:
-                import torch
-
-                device = "cuda" if torch.cuda.is_available() else "cpu"
-            except ImportError:
-                device = "cpu"
-
-        self.model = SentenceTransformer(model_name, device=device)
-        self.batch_size = batch_size
-        logger.info(f"Initialized embedding model: {model_name} on {device}")
-
-    def __call__(self, input: Union[List[str], Dict, str]) -> List[List[float]]:
-        """Generate embeddings for input texts"""
-        texts = _extract_texts(input)
-
-        embeddings = self.model.encode(
-            texts,
-            batch_size=self.batch_size,
-            convert_to_numpy=True,
-            normalize_embeddings=True,
-            show_progress_bar=False,
-        )
-        return embeddings.tolist()
-
-
 class LiteLLMEmbeddingFunction:
     """Embedding function backed by the LiteLLM SDK."""
 
@@ -128,7 +96,7 @@ def resolve_embedding_provider(provider: str, embedding_backend: str | None = No
             return resolved_backend
         raise ValueError(f"Unsupported LiteLLM embedding backend: {resolved_backend}")
 
-    if resolved_provider in {"ollama", "huggingface", "openrouter", "nvidia_nim"}:
+    if resolved_provider in {"ollama", "openrouter", "nvidia_nim"}:
         return resolved_provider
 
     raise ValueError(f"Unsupported provider: {provider}")
@@ -155,8 +123,6 @@ def create_embedding_function(
             model_name=model_name,
             url=f"{ollama_url}/api/embeddings",
         )
-    elif provider == "huggingface":
-        return LocalHFEmbeddingFunction(model_name=model_name)
     elif provider == "openrouter":
         return LiteLLMEmbeddingFunction(
             backend="openrouter",

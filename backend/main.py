@@ -133,6 +133,15 @@ async def lifespan(app: FastAPI):
         logger.warning(f"RAG service initialization failed: {e}")
         rag_service = None
 
+    # Seed the system user + users/conversations/messages tables FIRST:
+    # user_memories and user_credentials both FK to users(id), so their schema
+    # init fails on a fresh database if it runs before this.
+    try:
+        await get_conversation_store().init_schema()
+        logger.info("Conversation store ready")
+    except Exception as e:
+        logger.warning(f"Conversation store schema init skipped: {e}")
+
     # Ensure the user-memory table exists (idempotent); degrade gracefully
     try:
         await get_user_memory_store().init_schema()
@@ -148,14 +157,6 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning(f"Key vault schema init skipped: {e}")
 
-    # Seed the system user and backfill orphaned conversations (idempotent);
-    # degrade gracefully
-    try:
-        await get_conversation_store().init_schema()
-        logger.info("Conversation store ready")
-    except Exception as e:
-        logger.warning(f"Conversation store schema init skipped: {e}")
-
     # Restore configuration
     if rag_service is None:
         logger.warning("RAG service unavailable, skipping config restore")
@@ -164,7 +165,7 @@ async def lifespan(app: FastAPI):
         # factory. There is no in-process default (no SentenceTransformer /
         # DefaultEmbedding fallback) — only the providers registered in
         # app.backend.core.embeddings.create_embedding_function
-        # (ollama / huggingface / openrouter / nvidia_nim) can be used.
+        # (ollama / openrouter / nvidia_nim) can be used.
         cfg = load_rag_config()
         configured_provider = str(cfg.get("provider", DEFAULT_RAG_CONFIG["provider"]))
         embedding_backend = cfg.get("embedding_backend")

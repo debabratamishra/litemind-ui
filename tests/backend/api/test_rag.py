@@ -148,6 +148,19 @@ def test_rag_query_unexpected_error_is_generic(rag_client, monkeypatch):
     assert "hunter2" not in resp.text
 
 
+def test_rag_get_config_returns_defaults(rag_client, monkeypatch):
+    client, _registry, _ = rag_client
+    monkeypatch.setattr(rag_api.backend_config, "load_rag_config", MagicMock(return_value={}))
+
+    resp = client.get("/api/rag/config")
+
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["provider"] == rag_api.DEFAULT_RAG_CONFIG["provider"]
+    assert body["embedding_model"] == rag_api.DEFAULT_RAG_CONFIG["embedding_model"]
+    assert body["chunk_size"] == rag_api.DEFAULT_RAG_CONFIG["chunk_size"]
+
+
 def test_rag_save_config_unexpected_error_is_generic(rag_client, monkeypatch):
     client, _registry, _ = rag_client
     monkeypatch.setattr(rag_api.backend_config, "save_rag_config", MagicMock(side_effect=OSError("disk /srv/full")))

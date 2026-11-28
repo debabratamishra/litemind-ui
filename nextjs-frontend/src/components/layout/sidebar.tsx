@@ -224,16 +224,6 @@ export function Sidebar(): React.ReactElement {
         {/* Footer */}
         <div className="flex shrink-0 items-center justify-between px-4 py-3">
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-2">
-              <div
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-semibold text-primary"
-                aria-hidden="true"
-              >
-                U
-              </div>
-              <span className="text-sm font-medium text-sidebar-foreground">User</span>
-            </div>
-            <Separator orientation="vertical" className="h-6" />
             <button
               onClick={() => setSettingsOpen(true)}
               className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-sidebar-foreground hover:bg-sidebar-accent"

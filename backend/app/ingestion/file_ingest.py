@@ -14,7 +14,6 @@ import tomllib
 from pathlib import Path
 from typing import Any, List, Optional, Tuple
 
-from bs4 import BeautifulSoup
 from PIL import Image
 
 from backend.app.core.rag_formats import (
@@ -30,6 +29,15 @@ from backend.app.ingestion.enhanced_document_processor import (
     extract_pdf_enhanced,
 )
 from backend.app.ingestion.enhanced_extractors import extract_csv_enhanced
+
+# bs4 is ocr-group: optional so a core-only image can import this module.
+BeautifulSoup: Any = None
+BS4_AVAILABLE = False
+try:
+    from bs4 import BeautifulSoup
+    BS4_AVAILABLE = True
+except ImportError:
+    pass
 
 logger = logging.getLogger(__name__)
 
@@ -284,6 +292,8 @@ def _extract_image_record(path: Path) -> Tuple[List[dict], List[dict], List[dict
 
 def _extract_html_document(path: Path) -> List[dict]:
     raw_html = path.read_text(encoding="utf-8", errors="ignore")
+    if not BS4_AVAILABLE:
+        return _collect_blocks_from_text(raw_html, path, "html_content")
     extracted = None
     if TRAFILATURA_AVAILABLE:
         try:

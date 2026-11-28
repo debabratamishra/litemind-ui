@@ -231,7 +231,15 @@ export async function checkRagDuplicate(body: { filename: string }): Promise<{ i
 export async function uploadRagFile(file: File): Promise<unknown> {
   const form = new FormData();
   form.append('files', file);
-  form.append('chunk_size', '500');
+  // Chunk size comes from the saved RAG config (Settings → RAG); fall back to
+  // the backend default when the config cannot be read.
+  let chunkSize = 500;
+  try {
+    chunkSize = (await getRagConfig()).chunk_size || 500;
+  } catch {
+    /* use default */
+  }
+  form.append('chunk_size', String(chunkSize));
 
   const res = await fetch(`${API_BASE}/api/rag/upload`, {
     method: 'POST',
@@ -348,6 +356,60 @@ export async function testProvider(capability: string): Promise<ProviderTestResu
   const res = await postJSON('/api/kernel/providers/test', { capability });
   if (!res.ok) throw new Error(await errorText(res));
   return res.json();
+}
+
+export type VoiceProvider = 'elevenlabs' | 'sarvam';
+
+export interface RagConfig {
+  provider: string;
+  embedding_model: string;
+  chunk_size: number;
+}
+
+/** GET /api/rag/config — current embedding configuration. */
+export async function getRagConfig(): Promise<RagConfig> {
+  const res = await fetch(`${API_BASE}/api/rag/config`, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`Failed to load RAG config: ${res.status}`);
+  return res.json();
+}
+
+/** POST /api/rag/save_config — persist embedding provider/model/chunk size. */
+export async function saveRagConfig(config: RagConfig): Promise<void> {
+  const res = await postJSON('/api/rag/save_config', config);
+  if (!res.ok) throw new Error(await errorText(res));
+}
+
+export interface ProviderStatus {
+  provider: string;
+  configured: boolean;
+  model: string;
+}
+
+/** GET /api/kernel/providers — per-capability provider the backend resolved. */
+export async function getProviderStatus(): Promise<Record<string, ProviderStatus>> {
+  const res = await fetch(`${API_BASE}/api/kernel/providers`, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`Failed to load provider status: ${res.status}`);
+  return res.json();
+}
+
+/**
+ * Which realtime voice provider to use.
+ *
+ * An explicit user choice always wins. When the user has not chosen (null /
+ * undefined) the backend's resolution decides, because only the backend can see
+ * which providers actually have credentials in the vault — defaulting to
+ * ElevenLabs here fails the first voice attempt after saving only Sarvam keys.
+ */
+export function resolveVoiceProvider(
+  setting: VoiceProvider | null | undefined,
+  status: Record<string, ProviderStatus> | undefined,
+): VoiceProvider {
+  if (setting === 'elevenlabs' || setting === 'sarvam') return setting;
+  const resolved = status?.voice;
+  if (resolved?.configured && (resolved.provider === 'sarvam' || resolved.provider === 'elevenlabs')) {
+    return resolved.provider;
+  }
+  return 'elevenlabs';
 }
 
 export interface VoiceSessionResponse {

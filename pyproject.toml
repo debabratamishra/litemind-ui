@@ -38,18 +38,20 @@ core = [
 ]
 
 ml = [
-    # RAG: vector store, embeddings, retrieval tooling
+    # RAG: vector store, retrieval tooling. Embeddings run on Ollama /
+    # OpenRouter / Nvidia NIM — no in-process model, so no torch stack.
     "chromadb",
-    "sentence-transformers",
-    "torch",
-    "torchvision",
-    "transformers",
-    "accelerate",
     "huggingface-hub",
     "numpy",
     "pandas",
+]
+
+agents = [
+    # Optional multi-agent RAG (CrewAI). Lazy-imported by
+    # backend/app/services/rag_multi_agent.py, which reports it unavailable
+    # rather than failing when it is absent. Pulls lancedb/pyarrow/kubernetes/
+    # onnxruntime/scipy/sklearn (~750 MB), so it is not in the default image.
     "crewai",
-    "nltk",
 ]
 
 voice = [
@@ -57,13 +59,16 @@ voice = [
     "pyttsx3",
     "soundfile",
     "librosa",
+    # Local Whisper STT runs through the transformers pipeline
+    # (backend/app/services/speech_service.py), so torch is a voice-only
+    # dependency — the default image has no in-process model at all.
+    "transformers",
+    "torch",
 ]
 
-ocr = [
-    # Document ingestion: OCR + PDF/Office extraction
-    "easyocr",
-    "opencv-python-headless",
-    "camelot-py[cv]",
+ingest = [
+    # Document text extraction (PDF / Office / HTML / EPUB). RAG needs these to
+    # turn an uploaded file into chunks, so they ship in the default image.
     "Pillow",
     "PyMuPDF",
     "pdfplumber",
@@ -75,6 +80,13 @@ ocr = [
     "odfpy",
     "openpyxl",
     "PyYAML",
+]
+
+ocr = [
+    # Image OCR + table extraction. Heavy (easyocr pulls torch), so opt-in.
+    "easyocr",
+    "opencv-python-headless",
+    "camelot-py[cv]",
 ]
 
 dev = [
@@ -105,24 +117,18 @@ all = [
     "ollama",
     # ml
     "chromadb",
-    "sentence-transformers",
-    "torch",
-    "torchvision",
-    "transformers",
-    "accelerate",
     "huggingface-hub",
     "numpy",
     "pandas",
+    # agents
     "crewai",
-    "nltk",
     # voice
     "pyttsx3",
     "soundfile",
     "librosa",
-    # ocr
-    "easyocr",
-    "opencv-python-headless",
-    "camelot-py[cv]",
+    "transformers",
+    "torch",
+    # ingest
     "Pillow",
     "PyMuPDF",
     "pdfplumber",
@@ -134,9 +140,14 @@ all = [
     "odfpy",
     "openpyxl",
     "PyYAML",
+    # ocr
+    "easyocr",
+    "opencv-python-headless",
+    "camelot-py[cv]",
 ]
 
-# Configure PyTorch to use CPU-only version
+# Configure PyTorch to use CPU-only version (pulled in by the ocr group's
+# easyocr, not by the default image).
 [[tool.uv.index]]
 name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"

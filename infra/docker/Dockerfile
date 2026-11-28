@@ -8,12 +8,14 @@
 # installer.
 #
 # Build args:
-#   PROFILE  uv dependency groups to install, comma-separated (default core,ml).
-#            Add `voice` for realtime voice mode, `ocr` for document ingestion,
-#            `dev` for a test-capable image.
+#   PROFILE  uv dependency groups to install, comma-separated (default
+#            core,ml,ingest: chat + RAG with document text extraction).
+#            Add `voice` for realtime voice mode, `ocr` for image OCR,
+#            `agents` for multi-agent (CrewAI) RAG, `dev` for a test-capable
+#            image.
 #   VOICE    set to 1 to add the native WebRTC/TTS libraries (aiortc dlopen()s
 #            the ffmpeg -dev .so symlinks at runtime; espeak backs pyttsx3).
-ARG PROFILE=core,ml
+ARG PROFILE=core,ml,ingest
 ARG VOICE=0
 
 # ── Stage 1: builder ─────────────────────────────────────────────────────────

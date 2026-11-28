@@ -33,6 +33,8 @@ import {
   deleteMemory,
   clearMemories,
   getApiKeys,
+  getRagConfig,
+  saveRagConfig,
 } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import type { Model, BackendType, MemoryRecord } from '@/lib/types';
@@ -113,6 +115,95 @@ const GENERATION_DEFAULTS = {
   seed: null,
   stopSequences: '',
 } as const;
+
+const EMBEDDING_PROVIDERS = ['ollama', 'openrouter', 'nvidia_nim'] as const;
+
+export function RagSettings({ onClose }: { onClose: () => void }) {
+  const [provider, setProvider] = React.useState<string>('ollama');
+  const [model, setModel] = React.useState('');
+  const [chunkSize, setChunkSize] = React.useState('500');
+  const [status, setStatus] = React.useState<string | null>(null);
+  const [saving, setSaving] = React.useState(false);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    getRagConfig()
+      .then((cfg) => {
+        if (cancelled) return;
+        setProvider(cfg.provider);
+        setModel(cfg.embedding_model);
+        setChunkSize(String(cfg.chunk_size));
+      })
+      .catch(() => { /* keep defaults — saving still works */ });
+    return () => { cancelled = true; };
+  }, []);
+
+  const save = async () => {
+    setSaving(true);
+    setStatus(null);
+    try {
+      await saveRagConfig({
+        provider,
+        embedding_model: model.trim(),
+        chunk_size: Number(chunkSize) || 500,
+      });
+      setStatus('Saved');
+    } catch (e) {
+      setStatus(e instanceof Error ? e.message : 'Save failed');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <p className="text-[11px] leading-snug text-muted-foreground">
+        Embeddings index your knowledge base. Ollama runs locally; the cloud providers need a key in{' '}
+        <Link href="/settings/providers" className="text-primary hover:underline" onClick={onClose}>
+          Providers
+        </Link>
+        .
+      </p>
+      <div className="space-y-1.5">
+        <Label className="text-xs">Embedding provider</Label>
+        <Select value={provider} onValueChange={(v) => v && setProvider(v)}>
+          <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {EMBEDDING_PROVIDERS.map((p) => (
+              <SelectItem key={p} value={p} className="text-xs">{p}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="space-y-1.5">
+        <Label className="text-xs">Model</Label>
+        <Input
+          value={model}
+          onChange={(e) => setModel(e.target.value)}
+          placeholder="snowflake-arctic-embed2:latest"
+          className="h-8 text-xs"
+        />
+      </div>
+      <div className="space-y-1.5">
+        <Label className="text-xs">Chunk size</Label>
+        <Input
+          type="number"
+          min={100}
+          value={chunkSize}
+          onChange={(e) => setChunkSize(e.target.value)}
+          className="h-8 text-xs"
+        />
+      </div>
+      <div className="flex items-center gap-2">
+        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={save} disabled={saving}>
+          {saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+          Save
+        </Button>
+        {status && <span className="text-[11px] text-muted-foreground">{status}</span>}
+      </div>
+    </div>
+  );
+}
 
 export function MemorySettings() {
   const [memories, setMemories] = React.useState<MemoryRecord[]>([]);
@@ -658,6 +749,13 @@ export function SettingsPanel({
               >
                 Manage provider keys →
               </Link>
+            </Section>
+
+            <Separator />
+
+            {/* ── RAG ─────────────────────────────────────────────────────── */}
+            <Section title="RAG">
+              <RagSettings onClose={onClose} />
             </Section>
 
             <Separator />

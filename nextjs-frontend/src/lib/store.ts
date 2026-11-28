@@ -82,7 +82,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   genUIDisplayMode: 'rendered',
   elevenlabsAgentId: null,
   elevenlabsApiKey: null,
-  voiceProvider: 'elevenlabs',
+  // null = user has not chosen; the backend resolves it from stored credentials.
+  voiceProvider: null,
 };
 
 function patchConversation(

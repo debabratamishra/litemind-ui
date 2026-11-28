@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getVoiceSession, getSarvamSession } from '@/lib/api';
+import { getVoiceSession, getSarvamSession, getProviderStatus, resolveVoiceProvider } from '@/lib/api';
 
 // Type-only import — both SDKs are loaded dynamically to keep them out of the SSR bundle.
 import type { VoiceConversation } from '@elevenlabs/client';
@@ -193,7 +193,17 @@ export function useRealtimeVoice(settings: VoiceRequestSettings, callbacks: Voic
     setState('connecting');
 
     try {
-      const provider = settingsRef.current.voiceProvider ?? 'elevenlabs';
+      // No explicit user choice → ask the backend which provider has credentials.
+      // Defaulting to ElevenLabs here broke the first voice attempt whenever only
+      // Sarvam keys were saved.
+      let provider = resolveVoiceProvider(settingsRef.current.voiceProvider, undefined);
+      if (provider === 'elevenlabs' && !settingsRef.current.voiceProvider) {
+        try {
+          provider = resolveVoiceProvider(undefined, await getProviderStatus());
+        } catch {
+          /* keep the default — the session call surfaces the real error */
+        }
+      }
       if (provider === 'sarvam') {
         await startSarvam();
       } else {

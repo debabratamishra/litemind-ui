@@ -12,8 +12,8 @@ logger = logging.getLogger(__name__)
 
 # Default configuration
 DEFAULT_RAG_CONFIG = {
-    "provider": "huggingface",
-    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "provider": "ollama",
+    "embedding_model": "snowflake-arctic-embed2:latest",
     "chunk_size": 500,
 }
 

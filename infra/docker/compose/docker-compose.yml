@@ -32,10 +32,12 @@ services:
       context: .
       dockerfile: infra/docker/Dockerfile
       # PROFILE selects the uv dependency-groups to install (see
-      # infra/docker/Dockerfile). Default core,ml: chat/RAG without the heavy
-      # OCR/voice toolchains; set PROFILE=core,ml,voice,ocr for the full image.
+      # infra/docker/Dockerfile). Default core,ml,ingest: chat/RAG with document
+      # text extraction, without the heavy OCR/voice toolchains; add `agents`
+      # for multi-agent RAG, or set PROFILE=core,ml,ingest,voice,ocr,agents for
+      # the full image.
       args:
-        PROFILE: ${PROFILE:-core,ml}
+        PROFILE: ${PROFILE:-core,ml,ingest}
         VOICE: ${VOICE:-0}
     container_name: litemindui-backend
     ports:
@@ -145,7 +147,6 @@ services:
       --user=${WEBRTC_TURN_USERNAME:-litemind}:${WEBRTC_TURN_CREDENTIAL:-litemindsecret}
       --external-ip=${HOST_LAN_IP:-127.0.0.1}
       --no-tls
-      --no-dtls
       --log-file=stdout
     logging:
       driver: "json-file"

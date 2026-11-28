@@ -11,7 +11,7 @@ from fastapi.responses import StreamingResponse
 
 from backend.app.backend.api.deps import User, get_system_user
 from backend.app.backend.api.security_utils import sanitize_filename, validate_file_size
-from backend.app.backend.core.config import backend_config
+from backend.app.backend.core.config import DEFAULT_RAG_CONFIG, backend_config
 from backend.app.backend.core.embeddings import create_embedding_function, resolve_embedding_provider
 from backend.app.backend.models.api_models import (
     DuplicateCheckRequest,
@@ -85,6 +85,18 @@ async def list_rag_files():
     except Exception:
         logger.exception("Failed to list RAG files")
         return RagFilesResponse(files=[])
+
+
+@router.get("/config")
+async def get_rag_config():
+    """Current embedding configuration (provider, model, chunk size)."""
+    cfg = backend_config.load_rag_config()
+    defaults = DEFAULT_RAG_CONFIG
+    return {
+        "provider": str(cfg.get("provider", defaults["provider"])),
+        "embedding_model": str(cfg.get("embedding_model", defaults["embedding_model"])),
+        "chunk_size": int(cfg.get("chunk_size", defaults["chunk_size"])),
+    }
 
 
 @router.post("/save_config")

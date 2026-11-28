@@ -2,8 +2,6 @@
 
 No model is downloaded and no network call is made:
 
-* ``LocalHFEmbeddingFunction`` is replaced with a lightweight fake for the
-  HuggingFace path (its real ``__init__`` loads a ``sentence-transformers`` model).
 * The Ollama path constructs a ``chromadb`` ``OllamaEmbeddingFunction`` whose
   ``__init__`` only builds an ``httpx.Client`` (no request) -- safe offline.
 * The LiteLLM path (OpenRouter / Nvidia NIM) only builds a resolved config object
@@ -20,7 +18,6 @@ def test_resolve_embedding_provider_unknown_raises():
 
 
 def test_resolve_embedding_provider_known():
-    assert embeddings.resolve_embedding_provider("huggingface") == "huggingface"
     assert embeddings.resolve_embedding_provider("OLLAMA") == "ollama"
     assert (
         embeddings.resolve_embedding_provider("litellm", embedding_backend="openrouter")
@@ -31,19 +28,10 @@ def test_resolve_embedding_provider_known():
         embeddings.resolve_embedding_provider("litellm", embedding_backend="bogus")
 
 
-def test_create_embedding_function_huggingface_returns_callable(monkeypatch):
-    class _FakeHF:
-        def __init__(self, model_name: str, device=None, batch_size: int = 64):
-            self.model_name = model_name
-
-        def __call__(self, input):
-            return [[0.0, 0.0]]
-
-    monkeypatch.setattr(embeddings, "LocalHFEmbeddingFunction", _FakeHF)
-
-    fn = embeddings.create_embedding_function(provider="huggingface", model_name="x")
-    assert callable(fn)
-    assert isinstance(fn, _FakeHF)
+def test_resolve_embedding_provider_rejects_huggingface():
+    # Local sentence-transformers embeddings were removed; no in-process model.
+    with pytest.raises(ValueError):
+        embeddings.resolve_embedding_provider("huggingface")
 
 
 def test_create_embedding_function_ollama_returns_callable():
