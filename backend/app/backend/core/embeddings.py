@@ -5,15 +5,8 @@ import logging
 from typing import Any, Dict, List, Union
 
 import litellm
-from chromadb.utils.embedding_functions import OllamaEmbeddingFunction
 
 from backend.app.services.llm_gateway import resolve_embedding_config
-
-torch: Any = None
-try:
-    import torch
-except ImportError:
-    pass
 
 logger = logging.getLogger(__name__)
 
@@ -28,32 +21,6 @@ def _extract_texts(input: Union[List[str], Dict, str]) -> List[str]:
         texts = [str(input)]
 
     return [str(text) for text in texts]
-
-
-class LocalHFEmbeddingFunction:
-    """Local HuggingFace embedding function with batching"""
-
-    def __init__(self, model_name: str, device: str | None = None, batch_size: int = 64):
-        from sentence_transformers import SentenceTransformer
-        if device is None:
-            device = "cuda" if torch and torch.cuda.is_available() else "cpu"
-
-        self.model = SentenceTransformer(model_name, device=device)
-        self.batch_size = batch_size
-        logger.info(f"Initialized embedding model: {model_name} on {device}")
-
-    def __call__(self, input: Union[List[str], Dict, str]) -> List[List[float]]:
-        """Generate embeddings for input texts"""
-        texts = _extract_texts(input)
-
-        embeddings = self.model.encode(
-            texts,
-            batch_size=self.batch_size,
-            convert_to_numpy=True,
-            normalize_embeddings=True,
-            show_progress_bar=False,
-        )
-        return embeddings.tolist()
 
 
 class LiteLLMEmbeddingFunction:
@@ -129,7 +96,7 @@ def resolve_embedding_provider(provider: str, embedding_backend: str | None = No
             return resolved_backend
         raise ValueError(f"Unsupported LiteLLM embedding backend: {resolved_backend}")
 
-    if resolved_provider in {"ollama", "huggingface", "openrouter", "nvidia_nim"}:
+    if resolved_provider in {"ollama", "openrouter", "nvidia_nim"}:
         return resolved_provider
 
     raise ValueError(f"Unsupported provider: {provider}")
@@ -150,12 +117,12 @@ def create_embedding_function(
     if provider == "ollama":
         if not ollama_url:
             raise ValueError("Ollama URL required for Ollama provider")
+        from chromadb.utils.embedding_functions import OllamaEmbeddingFunction
+
         return OllamaEmbeddingFunction(
             model_name=model_name,
             url=f"{ollama_url}/api/embeddings",
         )
-    elif provider == "huggingface":
-        return LocalHFEmbeddingFunction(model_name=model_name)
     elif provider == "openrouter":
         return LiteLLMEmbeddingFunction(
             backend="openrouter",

@@ -37,7 +37,7 @@ def test_backend_config_defaults(monkeypatch):
 
 def test_default_rag_config_shape():
     assert isinstance(DEFAULT_RAG_CONFIG, dict)
-    assert DEFAULT_RAG_CONFIG["provider"] == "huggingface"
+    assert DEFAULT_RAG_CONFIG["provider"] == "ollama"
     assert "embedding_model" in DEFAULT_RAG_CONFIG
     assert "chunk_size" in DEFAULT_RAG_CONFIG
 

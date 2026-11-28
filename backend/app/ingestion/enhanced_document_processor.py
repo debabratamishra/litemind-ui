@@ -3,35 +3,55 @@ import io
 import logging
 import os
 import re
+import warnings
+import xml.etree.ElementTree as ET
+import zipfile
 from collections import defaultdict
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Any, List, Optional, Tuple
 
-import cv2
-import fitz
 import numpy as np
 import pandas as pd
 from PIL import Image
 
 # Optional EasyOCR import - may fail with certain PyTorch versions
-EASYOCR_AVAILABLE = False
-easyocr = None
-if os.getenv("LITEMIND_DISABLE_EASYOCR", "").strip().lower() in {"1", "true", "yes", "on"}:
-    logging.info("EasyOCR disabled via LITEMIND_DISABLE_EASYOCR")
-else:
-    try:
-        import easyocr  # noqa: E402
-        EASYOCR_AVAILABLE = True
-    except Exception as e:
-        logging.warning(f"EasyOCR not available (will use fallback text extraction): {e}")
+easyocr: Any = None
+EASYOCR_AVAILABLE: Any = None
 
-import warnings  # noqa: E402
-import xml.etree.ElementTree as ET  # noqa: E402
-import zipfile  # noqa: E402
+# OCR-group imports (PyMuPDF / pdfplumber / bs4 / python-docx): optional so a
+# core-only image (no `ocr` profile) can still import this module. Each
+# extractor probes its own flag and falls back, the same way easyocr/cv2 do.
+fitz: Any = None
+PYMUPDF_AVAILABLE = False
+try:
+    import fitz
+    PYMUPDF_AVAILABLE = True
+except ImportError:
+    pass
 
-import pdfplumber  # noqa: E402
-from bs4 import BeautifulSoup  # noqa: E402
-from docx import Document  # noqa: E402
+pdfplumber: Any = None
+PDFPLUMBER_AVAILABLE = False
+try:
+    import pdfplumber
+    PDFPLUMBER_AVAILABLE = True
+except ImportError:
+    pass
+
+BeautifulSoup: Any = None
+BS4_AVAILABLE = False
+try:
+    from bs4 import BeautifulSoup
+    BS4_AVAILABLE = True
+except ImportError:
+    pass
+
+Document: Any = None
+DOCX_AVAILABLE = False
+try:
+    from docx import Document
+    DOCX_AVAILABLE = True
+except ImportError:
+    pass
 
 logging.getLogger('pypdf._reader').setLevel(logging.ERROR)
 logging.getLogger('pypdf').setLevel(logging.ERROR)
@@ -40,10 +60,34 @@ warnings.filterwarnings('ignore', module='pypdf')
 
 logger = logging.getLogger(__name__)
 
+
+def _probe_easyocr() -> None:
+    """Import EasyOCR lazily (ocr group) so core-only images can import this module.
+
+    Probed once; a flag patched by tests before construction is left untouched.
+    """
+    global easyocr, EASYOCR_AVAILABLE
+    if EASYOCR_AVAILABLE is not None:
+        return
+    if os.getenv("LITEMIND_DISABLE_EASYOCR", "").strip().lower() in {"1", "true", "yes", "on"}:
+        logging.info("EasyOCR disabled via LITEMIND_DISABLE_EASYOCR")
+        EASYOCR_AVAILABLE = False
+        return
+    try:
+        import easyocr as _easyocr
+
+        easyocr = _easyocr
+        EASYOCR_AVAILABLE = True
+    except Exception as e:
+        EASYOCR_AVAILABLE = False
+        logging.warning(f"EasyOCR not available (will use fallback text extraction): {e}")
+
+
 class EnhancedDocumentProcessor:
     """Enhanced processor for PDFs and mixed-content documents."""
 
     def __init__(self):
+        _probe_easyocr()
         try:
             # Initialize OCR reader for fallback text extraction
             if EASYOCR_AVAILABLE and easyocr is not None:
@@ -72,8 +116,9 @@ class EnhancedDocumentProcessor:
             content_blocks = []
 
             # Method 1: PyMuPDF for general extraction
-            pymupdf_content = self._extract_with_pymupdf(path)
-            content_blocks.extend(pymupdf_content)
+            if PYMUPDF_AVAILABLE:
+                pymupdf_content = self._extract_with_pymupdf(path)
+                content_blocks.extend(pymupdf_content)
 
             # Method 2: pdfplumber for table detection
             table_content = self._extract_tables_with_pdfplumber(path)
@@ -300,6 +345,8 @@ class EnhancedDocumentProcessor:
 
     def _run_page_ocr(self, image: Image.Image) -> Tuple[str, int]:
         """Apply a few OCR-friendly variants to a rendered PDF page."""
+        import cv2
+
         rgb = np.array(image)
         gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
         variants = [rgb, gray]
@@ -727,6 +774,9 @@ class EnhancedDocumentProcessor:
         """Extract tables using pdfplumber for better table detection."""
         table_content = []
 
+        if not PDFPLUMBER_AVAILABLE:
+            return table_content
+
         try:
             with pdfplumber.open(str(path)) as pdf:
                 for page_num, page in enumerate(pdf.pages, 1):
@@ -849,6 +899,8 @@ class EnhancedDocumentProcessor:
 
     def _analyze_document_structure(self, path: Path) -> Optional[dict]:
         """Analyze overall document structure and metadata."""
+        if not PYMUPDF_AVAILABLE:
+            return None
         try:
             doc = fitz.open(str(path))
 
@@ -1040,6 +1092,10 @@ class EnhancedDocumentProcessor:
     def extract_docx_enhanced(self, path: Path) -> List[dict]:
         """Enhanced extraction for Word documents."""
         content_blocks = []
+
+        if not DOCX_AVAILABLE:
+            logger.warning("python-docx not installed; skipping DOCX extraction for %s", path.name)
+            return content_blocks
 
         try:
             doc = Document(str(path))
@@ -1336,6 +1392,10 @@ class EnhancedDocumentProcessor:
     def _extract_epub_chapters(self, epub_zip, content_opf_path: str, filename: str) -> List[dict]:
         """Extract chapters from EPUB."""
         chapters = []
+
+        if not BS4_AVAILABLE:
+            logger.warning("bs4 not installed; skipping EPUB chapter extraction for %s", filename)
+            return chapters
 
         try:
             content_opf = epub_zip.read(content_opf_path).decode('utf-8')

@@ -111,8 +111,30 @@ describe('api client — REST endpoints', () => {
   it('uploadRagFile sends FormData', async () => {
     fetchMock.mockResolvedValue(makeJsonResponse({ status: 'uploaded' }));
     await api.uploadRagFile(new File(['x'], 'a.txt'));
-    const [, init] = fetchMock.mock.calls[0];
-    expect(init.body).toBeInstanceOf(FormData);
+    const uploadCall = fetchMock.mock.calls.find(([url]) => String(url).includes('/api/rag/upload'));
+    expect(uploadCall[1].body).toBeInstanceOf(FormData);
+  });
+
+  it('uploadRagFile uses chunk_size from the saved RAG config', async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      String(url).includes('/api/rag/config')
+        ? makeJsonResponse({ provider: 'ollama', embedding_model: 'm', chunk_size: 900 })
+        : makeJsonResponse({ status: 'uploaded' }),
+    );
+    await api.uploadRagFile(new File(['x'], 'a.txt'));
+    const uploadCall = fetchMock.mock.calls.find(([url]) => String(url).includes('/api/rag/upload'));
+    expect(uploadCall[1].body.get('chunk_size')).toBe('900');
+  });
+
+  it('saveApiKey sends PUT to /api/keys', async () => {
+    fetchMock.mockResolvedValue(
+      makeJsonResponse({ id: 'c-1', kind: 'llm', provider: 'openrouter', label: '', updated_at: '', configured: true }),
+    );
+    await api.saveApiKey({ kind: 'llm', provider: 'openrouter', label: '', value: 'sk-x' });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toContain('/api/keys');
+    expect(init.method).toBe('PUT');
+    expect(JSON.parse(init.body)).toMatchObject({ kind: 'llm', provider: 'openrouter', value: 'sk-x' });
   });
 });
 
@@ -150,6 +172,29 @@ describe('api client — streaming', () => {
       chunks.push(c);
     }
     expect(chunks.join('')).toBe('search result');
+  });
+
+  it('resolveVoiceProvider prefers an explicit choice', () => {
+    const status = { voice: { provider: 'sarvam', configured: true, model: 'm' } };
+    expect(api.resolveVoiceProvider('elevenlabs', status)).toBe('elevenlabs');
+    expect(api.resolveVoiceProvider('sarvam', undefined)).toBe('sarvam');
+  });
+
+  it('resolveVoiceProvider uses the backend resolution when unset', () => {
+    // Only Sarvam credentials saved → first voice attempt must pick Sarvam.
+    expect(
+      api.resolveVoiceProvider(null, { voice: { provider: 'sarvam', configured: true, model: 'm' } }),
+    ).toBe('sarvam');
+    expect(
+      api.resolveVoiceProvider(undefined, { voice: { provider: 'elevenlabs', configured: true, model: 'm' } }),
+    ).toBe('elevenlabs');
+  });
+
+  it('resolveVoiceProvider falls back to elevenlabs when nothing is configured', () => {
+    expect(api.resolveVoiceProvider(null, undefined)).toBe('elevenlabs');
+    expect(
+      api.resolveVoiceProvider(null, { voice: { provider: 'elevenlabs', configured: false, model: 'm' } }),
+    ).toBe('elevenlabs');
   });
 
   it('streamRagQuery yields plain text and maps top_k to n_results', async () => {
