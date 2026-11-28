@@ -1,8 +1,8 @@
 {
-  "version": "0.0.39",
+  "version": "0.0.40",
   "major": 0,
   "minor": 0,
-  "patch": 39,
-  "build_date": "2026-10-29T11:21:33Z",
-  "git_commit": "aef882c"
+  "patch": 40,
+  "build_date": "2026-11-28T02:31:12Z",
+  "git_commit": "0ecfc9c"
 }
